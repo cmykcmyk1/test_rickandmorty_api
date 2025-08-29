@@ -40,11 +40,11 @@ class _CharacterGrid extends State<CharacterGrid> {
   void fetchNextPage() async {
     setState(() => loading = true);
 
-    await repository.fetchNextPage();
+    await repository.fetchData();
 
     setState(() {
       loading = false;
-      hasMorePage = repository.hasMorePage();
+      hasMorePage = repository.anyMoreData();
     });
   }
 
@@ -63,7 +63,7 @@ class _CharacterGrid extends State<CharacterGrid> {
             itemCount: repository.getCurrentNumCards(),
             itemBuilder: (context, index) {
               final CharacterData data = repository.getCharacterDataAt(index);
-              return CharacterCard(name: data.name, description: data.description, imageUrl: data.imageUrl);
+              return CharacterCard(name: data.name, description: data.description, imageUrl: data.imageUrl, repository: repository);
             },
           ),
         )

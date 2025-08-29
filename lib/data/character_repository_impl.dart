@@ -1,39 +1,71 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart' as path_provider;
+import 'package:test_rickandmorty_api/data/character_cache.dart';
 
 import 'package:test_rickandmorty_api/domain/character_data.dart';
 
 import '../domain/character_repository.dart';
 
 class CharacterRepositoryImpl implements CharacterRepository {
-  CharacterRepositoryImpl();
+  CharacterRepositoryImpl._(
+      this._cache
+      ) {
+    _nextPage = Id(_cache.getLastFetchedPage().value + 1);
+  }
+
+  static Future<CharacterRepositoryImpl> create() async {
+    final cache = await CharacterCache.create();
+    return CharacterRepositoryImpl._(cache);
+  }
+
+  final CharacterCache _cache;
 
   final List<CharacterData> _chars = List<CharacterData>.empty(growable: true);
   final Map<Id, int> _idToIndex = {};
 
-  int _nextPage = 1;
+  late Id _nextPage;
   bool _fullLoaded = false;
 
   static const BASE_URL = 'https://rickandmortyapi.com/api';
 
-  static const CACHE_NEXT_PAGE_DAT = 'next_page.dat';
+  //static const CACHE_NEXT_PAGE_DAT = 'next_page.dat';
 
   //void storeCommonPagesInfo();
 
   @override
-  Future<void> fetchNextPage() async {
-    final response = await http.get(Uri.parse('$BASE_URL/character?page=$_nextPage'));
-    final json = jsonDecode(response.body) as Map<String, dynamic>;
-    final characters = json['results'] as List<dynamic>;
+  Future<void> fetchData() async {
+    List<dynamic> characters = _cache.fetchCharacterList(since: _chars.length);
+
+    if (characters.isEmpty) {
+      try {
+        final response = await http.get(Uri.parse('$BASE_URL/character?page=$_nextPage'));
+
+        if (response.statusCode == 200) {
+          final json = jsonDecode(response.body) as Map<String, dynamic>;
+          characters = json['results'] as List<dynamic>;
+
+          _nextPage = Id(_nextPage.value + 1);
+          _cache.storeLastFetchedPage(_nextPage);
+
+          for (Map<String, dynamic> character_json in characters) {
+            final id = Id(character_json['id'] as int);
+            final imageUrl = character_json['image'] as String;
+
+            _cache.storeCharacterJson(id, character_json);
+            _cache.storeImage(Uri.parse(imageUrl));
+          }
+        }
+      }
+      catch(err) {}
+    }
 
     if (characters.isEmpty) {
       _fullLoaded = true;
       return;
     }
-
-    ++_nextPage;
 
     const List<String> random_desc = [
       '1 row',
@@ -48,12 +80,13 @@ class CharacterRepositoryImpl implements CharacterRepository {
 
       final String description = random_desc.elementAt(Random().nextInt(3));
 
+      _idToIndex[id] = _chars.length;
       _chars.add(CharacterData(id: id, name: name, imageUrl: imageUrl, description: description));
     }
   }
 
   @override
-  bool hasMorePage() {
+  bool anyMoreData() {
     return !_fullLoaded;
   }
 
@@ -72,10 +105,29 @@ class CharacterRepositoryImpl implements CharacterRepository {
     final int? i = _idToIndex[id];
 
     if (i == null) {
-      throw 'getCharacterData. No Id $id';
+      final Map<String, dynamic>? json = _cache.getCharacterJson(id);
+
+      if (json == null) {
+        throw 'getCharacterData. No Id $id';
+      }
+
+      final name = json['name'] as String;
+      final imageUrl = json['image'] as String;
+      return CharacterData(id: id, name: name, description: '', imageUrl: imageUrl);
     }
 
     return _chars.elementAt(i);
+  }
+
+  @override
+  File? getCachedImage(Uri imageUrl) {
+    final String? filepath = _cache.getImageFilePath(imageUrl);
+
+    if (filepath == null) {
+      return null;
+    }
+
+    return File(filepath);
   }
 
 }

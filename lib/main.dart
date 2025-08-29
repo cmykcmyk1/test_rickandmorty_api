@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:hive/hive.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:test_rickandmorty_api/data/character_repository_impl.dart';
 import 'package:test_rickandmorty_api/domain/character_repository.dart';
 import 'package:test_rickandmorty_api/presentation/character_grid.dart';
 
 void main() async {
-  runApp(MyApp(repository: CharacterRepositoryImpl()));
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final cache_dir = await getApplicationDocumentsDirectory();
+  Hive.init(cache_dir.path);
+
+  runApp(MyApp(repository: await CharacterRepositoryImpl.create()));
 }
 
 class MyApp extends StatelessWidget {
