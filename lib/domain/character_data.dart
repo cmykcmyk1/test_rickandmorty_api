@@ -1,3 +1,21 @@
+import 'package:hive/hive.dart';
+
+class CharacterData {
+  const CharacterData({
+    this.id = const Id(-1),
+    this.name = '',
+    this.description = '',
+    this.imageUrl,
+    this.favoriteMarked = false
+  });
+
+  final Id id;
+  final String name;
+  final String description;
+  final String? imageUrl;
+  final bool favoriteMarked;
+}
+
 class Id {
   final int value;
 
@@ -14,16 +32,17 @@ class Id {
   String toString() => '$value';
 }
 
-class CharacterData {
-  const CharacterData({
-    this.id = const Id(-1),
-    this.name = '',
-    this.description = '',
-    this.imageUrl
-  });
+class IdAdapter extends TypeAdapter<Id> {
+  @override
+  int get typeId => 0;
 
-  final Id id;
-  final String name;
-  final String description;
-  final String? imageUrl;
+  @override
+  Id read(BinaryReader reader) {
+    return Id(reader.readInt());
+  }
+
+  @override
+  void write(BinaryWriter writer, Id obj) {
+    writer.writeInt(obj.value);
+  }
 }
