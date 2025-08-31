@@ -38,11 +38,11 @@ class _FavoriteScreenViewer implements CharacterGrid_ViewerInterface {
   }
 
   @override
-  Future<void> Function()? get triggerFetchData => null;
-
-  @override
   CharacterRepository get characterRepository => owner.characterRepository;
 
   @override
   FavoriteRepository get favoriteRepository => owner.favoriteRepository;
+
+  @override
+  Future<void> Function()? get triggerFetchData => null;
 }

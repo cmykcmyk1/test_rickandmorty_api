@@ -4,16 +4,28 @@ class CharacterData {
   const CharacterData({
     this.id = const Id(-1),
     this.name = '',
-    this.description = '',
-    this.imageUrl,
-    this.favoriteMarked = false
+    this.description = const CharacterDescription(),
+    this.imageUrl
   });
 
   final Id id;
   final String name;
-  final String description;
+  final CharacterDescription description;
   final String? imageUrl;
-  final bool favoriteMarked;
+}
+
+class CharacterDescription {
+  const CharacterDescription({
+    this.status,
+    this.species,
+    this.type,
+    this.gender
+  });
+
+  final String? status;
+  final String? species;
+  final String? type;
+  final String? gender;
 }
 
 class Id {

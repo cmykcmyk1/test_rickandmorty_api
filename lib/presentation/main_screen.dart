@@ -9,15 +9,11 @@ class MainScreen extends StatelessWidget {
   const MainScreen({
     super.key,
     required this.characterRepository,
-    required this.favoriteRepository,
+    required this.favoriteRepository
   });
 
   final CharacterRepository characterRepository;
   final FavoriteRepository favoriteRepository;
-
-  Future<void> _fetchNextPage() async {
-    await characterRepository.fetchData();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,11 +37,11 @@ class _MainScreenViewer implements CharacterGrid_ViewerInterface {
   }
 
   @override
-  Future<void> Function()? get triggerFetchData => owner._fetchNextPage;
-
-  @override
   CharacterRepository get characterRepository => owner.characterRepository;
 
   @override
   FavoriteRepository get favoriteRepository => owner.favoriteRepository;
+
+  @override
+  Future<void> Function()? get triggerFetchData => owner.characterRepository.fetchData;
 }

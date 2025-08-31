@@ -5,7 +5,6 @@ import 'package:test_rickandmorty_api/data/character_repository_impl.dart';
 import 'package:test_rickandmorty_api/domain/character_data.dart';
 import 'package:test_rickandmorty_api/domain/character_repository.dart';
 import 'package:test_rickandmorty_api/domain/favorite_repository.dart';
-import 'package:test_rickandmorty_api/presentation/character_grid.dart';
 import 'package:test_rickandmorty_api/presentation/favorite_screen.dart';
 import 'package:test_rickandmorty_api/presentation/main_screen.dart';
 
@@ -14,12 +13,12 @@ import 'data/favorite_repository_impl.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  final cache_dir = await getApplicationDocumentsDirectory();
-  Hive.init(cache_dir.path);
+  final cacheDir = await getApplicationDocumentsDirectory();
+  Hive.init(cacheDir.path);
   Hive.registerAdapter(IdAdapter());
 
+  final characterRepository = await CharacterRepositoryImpl.create();
   final favoriteRepository = await FavoriteRepositoryImpl.create();
-  final characterRepository = await CharacterRepositoryImpl.create(favoriteRepository);
   runApp(MyApp(characterRepository: characterRepository, favoriteRepository: favoriteRepository));
 }
 
@@ -40,8 +39,7 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blueGrey),
       ),
-      home: MyHomePage(
-        title: 'Flutter Demo Home Page',
+      home: RootWidget(
         characterRepository: characterRepository,
         favoriteRepository: favoriteRepository,
       ),
@@ -49,24 +47,21 @@ class MyApp extends StatelessWidget {
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({
+class RootWidget extends StatefulWidget {
+  const RootWidget({
     super.key,
-    required this.title,
     required this.characterRepository,
     required this.favoriteRepository
   });
-
-  final String title;
 
   final CharacterRepository characterRepository;
   final FavoriteRepository favoriteRepository;
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<RootWidget> createState() => _RootWidgetState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
+class _RootWidgetState extends State<RootWidget> {
   final pageController = PageController();
   int currentIndex = 0;
 
@@ -82,11 +77,6 @@ class _MyHomePageState extends State<MyHomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        title: Text(widget.title),
-      ),
-      backgroundColor: Colors.white.withValues(alpha: 0.8),
       body: PageView(
           controller: pageController,
           physics: const NeverScrollableScrollPhysics(),

@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:test_rickandmorty_api/domain/character_data.dart';
 
@@ -7,12 +5,14 @@ class CharacterCard extends StatefulWidget {
   const CharacterCard({
     super.key,
     required this.characterData,
-    this.image,
+    required this.image,
+    this.favoriteMarked = false,
     this.onFavoriteBtnToggled
   });
 
   final CharacterData characterData;
-  final ImageProvider<Object>? image;
+  final Image image;
+  final bool favoriteMarked;
 
   final ValueChanged<bool>? onFavoriteBtnToggled;
 
@@ -21,15 +21,25 @@ class CharacterCard extends StatefulWidget {
 }
 
 class _CharacterCardState extends State<CharacterCard> {
-  bool favoriteChecked = false;
+  bool favoriteMarked = false;
 
-  static final NO_AVATAR = Image.asset('res/no_avatar.jpeg', width: 200, height: 200);
+  @override
+  void initState() {
+    super.initState();
+    favoriteMarked = widget.favoriteMarked;
+  }
+
+  @override
+  void didUpdateWidget(covariant CharacterCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    setState(() {
+      favoriteMarked = widget.favoriteMarked;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final Image image = (widget.image == null) ? NO_AVATAR : Image(image: widget.image!, width: 200, height: 200,
-        errorBuilder: (context, error, stackTrace) => NO_AVATAR);
-
     return Card(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       clipBehavior: Clip.antiAlias,
@@ -37,31 +47,67 @@ class _CharacterCardState extends State<CharacterCard> {
       shadowColor: Colors.black,
       child: Padding(
           padding: const EdgeInsetsGeometry.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: <Widget>[
-              IconButton(
-                  onPressed: () {
-                    setState(() {
-                      favoriteChecked = !favoriteChecked;
-                      widget.onFavoriteBtnToggled?.call(favoriteChecked);
-                    });
-                  },
-                  icon: Icon(favoriteChecked ? Icons.star : Icons.star_border_outlined),
-                  color: favoriteChecked ? Colors.yellow : null
-              ),
-              image,
-              Text(
-                widget.characterData.name,
-                style: TextStyle(fontSize: 14),
-              ),
-              Text(
-                widget.characterData.description,
-                style: TextStyle(fontSize: 10),
-              )
-            ],
-          )
+          child: _buildCardContent()
       ),
+    );
+  }
+
+  Widget _buildCardContent() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: <Widget>[
+        IconButton(
+            onPressed: () {
+              setState(() {
+                favoriteMarked = !favoriteMarked;
+                widget.onFavoriteBtnToggled?.call(favoriteMarked);
+              });
+            },
+            icon: Icon(favoriteMarked ? Icons.star : Icons.star_border_outlined),
+            color: favoriteMarked ? Colors.yellow : null
+        ),
+        widget.image,
+        Text(
+          widget.characterData.name,
+          style: TextStyle(fontSize: 14),
+        ),
+        _buildDescription()
+      ],
+    );
+  }
+
+  Widget _buildDescription() {
+    final CharacterDescription desc = widget.characterData.description;
+    final List<Widget> rows = List<Widget>.empty(growable: true);
+
+    void checkAndAppendRow(String fieldName, String? fieldValue) {
+      if (fieldValue != null) {
+        rows.add(Row(
+            children: [
+              Text(
+                fieldName,
+                style: TextStyle(fontSize: 10),
+              ),
+              Expanded(
+                  child: Text(
+                    fieldValue!,
+                    style: TextStyle(fontSize: 10),
+                    textAlign: TextAlign.right,
+                  )
+              )
+            ]
+        ));
+      }
+    }
+
+    checkAndAppendRow('Статус:', desc.status);
+    checkAndAppendRow('Вид:', desc.species);
+    checkAndAppendRow('Тип:', desc.type);
+    checkAndAppendRow('Пол:', desc.gender);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: rows
     );
   }
 }

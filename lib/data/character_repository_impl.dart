@@ -1,29 +1,21 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
-import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart' as path_provider;
-import 'package:test_rickandmorty_api/data/character_cache.dart';
 
+import 'package:http/http.dart' as http;
+import 'package:test_rickandmorty_api/data/character_cache.dart';
 import 'package:test_rickandmorty_api/domain/character_data.dart';
-import 'package:test_rickandmorty_api/domain/favorite_repository.dart';
 
 import '../domain/character_repository.dart';
 
 class CharacterRepositoryImpl implements CharacterRepository {
-  CharacterRepositoryImpl._(
-      this.favoriteRepository,
-      this._cache
-      ) {
+  CharacterRepositoryImpl._(this._cache) {
     _nextPage = Id(_cache.getLastFetchedPage().value + 1);
   }
 
-  static Future<CharacterRepositoryImpl> create(FavoriteRepository favoriteRepository) async {
+  static Future<CharacterRepositoryImpl> create() async {
     final cache = await CharacterCache.create();
-    return CharacterRepositoryImpl._(favoriteRepository, cache);
+    return CharacterRepositoryImpl._(cache);
   }
-
-  final FavoriteRepository favoriteRepository;
 
   final CharacterCache _cache;
 
@@ -31,67 +23,80 @@ class CharacterRepositoryImpl implements CharacterRepository {
   final Map<Id, int> _idToIndex = {};
 
   late Id _nextPage;
-  bool _fullLoaded = false;
 
   static const BASE_URL = 'https://rickandmortyapi.com/api';
 
-  //static const CACHE_NEXT_PAGE_DAT = 'next_page.dat';
-
-  //void storeCommonPagesInfo();
-
   @override
   Future<void> fetchData() async {
-    List<dynamic> characters = _cache.fetchCharacterList(since: _chars.length);
+    List<dynamic> characterJsons = _cache.fetchCharacterList(since: _chars.length);
 
-    if (characters.isEmpty) {
+    if (characterJsons.isEmpty) {
       try {
-        final response = await http.get(Uri.parse('$BASE_URL/character?page=$_nextPage'));
+        characterJsons = await _downloadPage('$BASE_URL/character?page=$_nextPage');
+        await _storeCachePage(characterJsons);
 
-        if (response.statusCode == 200) {
-          final json = jsonDecode(response.body) as Map<String, dynamic>;
-          characters = json['results'] as List<dynamic>;
-
-          _nextPage = Id(_nextPage.value + 1);
-          _cache.storeLastFetchedPage(_nextPage);
-
-          for (Map<String, dynamic> character_json in characters) {
-            final id = Id(character_json['id'] as int);
-            final imageUrl = character_json['image'] as String;
-
-            _cache.storeCharacterJson(id, character_json);
-            _cache.storeImage(Uri.parse(imageUrl));
-          }
-        }
+        _nextPage = Id(_nextPage.value + 1);
+        _cache.storeLastFetchedPage(_nextPage);
       }
       catch(err) {}
     }
 
-    if (characters.isEmpty) {
-      _fullLoaded = true;
+    if (characterJsons.isEmpty) {
       return;
     }
 
-    const List<String> random_desc = [
-      '1 row',
-      '1 row\n2 row\n3 row',
-      '1 row\n2 row\n3 row\n4 row\n5 row\n6 row\n7 row\n8 row\n9 row',
-    ];
+    _loadCachePage(characterJsons);
+  }
 
-    for (dynamic char in characters) {
-      final id = Id(char['id'] as int);
-      final name = char['name'] as String;
-      final imageUrl = char['image'] as String;
+  Future<List<dynamic>> _downloadPage(String url) async {
+    final response = await http.get(Uri.parse(url));
+    List<dynamic> characters = List<dynamic>.empty();
 
-      final String description = random_desc.elementAt(Random().nextInt(3));
+    if (response.statusCode == 200) {
+      final json = jsonDecode(response.body) as Map<String, dynamic>;
+      characters = json['results'] as List<dynamic>;
+    }
 
-      _idToIndex[id] = _chars.length;
-      _chars.add(CharacterData(id: id, name: name, imageUrl: imageUrl, description: description));
+    return characters;
+  }
+
+  Future<void> _storeCachePage(List<dynamic> characterJsons) async {
+    for (Map<String, dynamic> json in characterJsons) {
+      final id = Id(json['id'] as int);
+      final imageUrl = json['image'] as String;
+
+      await _cache.storeCharacterJson(id, json);
+      _cache.storeImage(imageUrl);
     }
   }
 
-  @override
-  bool anyMoreData() {
-    return !_fullLoaded;
+  void _loadCachePage(List<dynamic> characterJsons) {
+    for (Map<String, dynamic> json in characterJsons) {
+      final CharacterData data = _parseCharacterJson(json);
+
+      _idToIndex[data.id] = _chars.length;
+      _chars.add(data);
+    }
+  }
+
+  CharacterData _parseCharacterJson(Map<String, dynamic> json) {
+    final id = Id(json['id'] as int);
+    final name = json['name'] as String;
+    final imageUrl = json['image'] as String;
+
+    final status = json['status'].toString();
+    final species = json['species'].toString();
+    final type = json['type'].toString();
+    final gender = json['gender'].toString();
+
+    final description = CharacterDescription(
+      status: status.isNotEmpty ? status : null,
+      species: species.isNotEmpty ? species : null,
+      type: type.isNotEmpty ? type : null,
+      gender: gender.isNotEmpty ? gender : null,
+    );
+
+    return CharacterData(id: id, name: name, description: description, imageUrl: imageUrl);
   }
 
   @override
@@ -102,7 +107,7 @@ class CharacterRepositoryImpl implements CharacterRepository {
   @override
   CharacterData getCharacterDataAt(int i) {
     final data = _chars.elementAt(i);
-    return CharacterData(id: data.id, name: data.name, description: data.description, imageUrl: data.imageUrl, favoriteMarked: favoriteRepository.isFavoriteMarked(data.id));
+    return CharacterData(id: data.id, name: data.name, description: data.description, imageUrl: data.imageUrl);
   }
 
   @override
@@ -116,17 +121,15 @@ class CharacterRepositoryImpl implements CharacterRepository {
         throw 'getCharacterData. No Id $id';
       }
 
-      final name = json['name'] as String;
-      final imageUrl = json['image'] as String;
-      return CharacterData(id: id, name: name, description: '', imageUrl: imageUrl, favoriteMarked: favoriteRepository.isFavoriteMarked(id));
+      return _parseCharacterJson(json);
     }
 
     return getCharacterDataAt(i);
   }
 
   @override
-  File? getCachedImage(Uri imageUrl) {
-    final String? filepath = _cache.getImageFilePath(imageUrl);
+  File? getCachedImage(String imageUrl) {
+    final String? filepath = _cache.getImageFilePath(Uri.parse(imageUrl));
 
     if (filepath == null) {
       return null;

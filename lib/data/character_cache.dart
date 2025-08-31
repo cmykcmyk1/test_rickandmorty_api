@@ -9,10 +9,10 @@ import 'package:test_rickandmorty_api/domain/character_data.dart';
 
 class CharacterCache {
   CharacterCache._(
-      this._characterJsons,
-      this._imagePaths,
-      this._lastFetchedPage
-      );
+    this._characterJsons,
+    this._imagePaths,
+    this._lastFetchedPage
+  );
 
   static Future<CharacterCache> create() async {
     final Box<Map<dynamic, dynamic>> characterJsons = await Hive.openBox('character_jsons');
@@ -29,7 +29,7 @@ class CharacterCache {
   Id _lastFetchedPage;
   static const _FILENAME_LAST_FETCHED_PAGE = 'last_fetched_page.dat';
 
-  void storeLastFetchedPage(Id id) async {
+  Future<void> storeLastFetchedPage(Id id) async {
     _lastFetchedPage = id;
 
     final dir = await path_provider.getApplicationDocumentsDirectory();
@@ -55,7 +55,7 @@ class CharacterCache {
     return _lastFetchedPage;
   }
 
-  void storeCharacterJson(Id key, Map<String, dynamic> json) async {
+  Future<void> storeCharacterJson(Id key, Map<String, dynamic> json) async {
     await _characterJsons.put(key.value, json);
   }
 
@@ -84,8 +84,8 @@ class CharacterCache {
     return res;
   }
 
-  void storeImage(Uri imageUrl) async {
-    final response = await http.get(imageUrl);
+  Future<void> storeImage(String imageUrl) async {
+    final response = await http.get(Uri.parse(imageUrl));
 
     if (response.statusCode == 200) {
       final savepath = await _availableImageSavePath();
@@ -121,7 +121,5 @@ class CharacterCache {
         return filepath;
       }
     } while (true);
-
-    return '';
   }
 }
